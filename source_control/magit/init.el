@@ -15,7 +15,11 @@
      (setq magit-revision-show-gravatars nil)
      (setq magit-delete-by-moving-to-trash nil)
      (custom-set-faces
-      '(magit-section-highlight ((t (:inherit nil)))))
+      '(magit-section-highlight ((t (:inherit nil))))
+      ;; Keep conflict markers readable without bright heading backgrounds.
+      '(magit-diff-our-heading ((t (:inherit default))))
+      '(magit-diff-base-heading ((t (:inherit default))))
+      '(magit-diff-their-heading ((t (:inherit default)))))
      (setq magit-status-sections-hook
            '(magit-insert-status-headers
              magit-insert-stashes
