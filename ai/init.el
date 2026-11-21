@@ -195,6 +195,24 @@ combinations."
   (let ((default-directory (ai-working-directory)))
     (start-process "meld-ai-agents" nil "meld" ".agents" (ai-tools-repo))))
 
+(defun toggle-handy ()
+  "Start Handy, or terminate the current user's running Handy app."
+  (interactive)
+  (let* ((default-directory temporary-file-directory)
+         ;; Nix can run Handy under the name .handy-wrapped.
+         (status (call-process "pkill" nil nil nil "-TERM" "-u"
+                               (number-to-string (user-uid)) "-x"
+                               "handy|[.]handy-wrapped")))
+    (cond
+     ((eq status 0) (message "Stopping Handy"))
+     ((eq status 1)
+      (let ((handy (or (executable-find "handy")
+                       (user-error "Handy is not on Emacs's exec-path"))))
+        (make-process :name "handy" :command (list handy)
+                      :connection-type 'pipe :noquery t)
+        (message "Starting Handy")))
+     (t (user-error "Could not check or stop Handy (pkill: %s)" status)))))
+
 (defhydra hydra-ai ()
   "ai"
   ("g" (call-interactively #'gptel) "gptel" :color blue)
@@ -204,6 +222,7 @@ combinations."
   ("c" (run-ai-agent "claude") "claude" :color blue)
   ("p" (run-ai-agent "pi") "pi" :color blue)
   ("o" (run-ai-agent "opencode") "opencode" :color blue)
+  ("h" toggle-handy "toggle Handy" :color blue)
   ("q" nil "cancel" :color blue))
 
 (global-set-key (kbd "C-f i") #'hydra-ai/body)
