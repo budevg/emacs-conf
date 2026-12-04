@@ -213,6 +213,22 @@ combinations."
         (message "Starting Handy")))
      (t (user-error "Could not check or stop Handy (pkill: %s)" status)))))
 
+(defun toggle-toolbridge ()
+  "Start the toolbridge server, or terminate the current user's running one."
+  (interactive)
+  (let* ((default-directory (ai-working-directory))
+         (status (call-process "pkill" nil nil nil "-TERM" "-u"
+                               (number-to-string (user-uid)) "-f"
+                               "toolbridge serve")))
+    (cond
+     ((eq status 0) (message "Stopping toolbridge"))
+     ((eq status 1)
+      (make-comint "toolbridge"
+                   (expand-file-name ".agents/bin/toolbridge" default-directory)
+                   nil "serve" "-v")
+      (message "Starting toolbridge"))
+     (t (user-error "Could not check or stop toolbridge (pkill: %s)" status)))))
+
 (defhydra hydra-ai ()
   "ai"
   ("g" (call-interactively #'gptel) "gptel" :color blue)
@@ -223,6 +239,7 @@ combinations."
   ("p" (run-ai-agent "pi") "pi" :color blue)
   ("o" (run-ai-agent "opencode") "opencode" :color blue)
   ("h" toggle-handy "toggle Handy" :color blue)
+  ("t" toggle-toolbridge "toggle toolbridge" :color blue)
   ("q" nil "cancel" :color blue))
 
 (global-set-key (kbd "C-f i") #'hydra-ai/body)
