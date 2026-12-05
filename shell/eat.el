@@ -4389,6 +4389,8 @@ client process may get confused."
            (send "\e\C-?"))
           ('C-M-backspace
            (send "\e\C-h"))
+          ('escape
+           (send "\e"))
           ('tab
            (send "\t"))
           ('backtab
@@ -4661,7 +4663,7 @@ keywords:
   `:ascii'              All self-insertable characters, plus
                         `backspace', `DEL', `insert', `delete' and
                         `deletechar' keys, with all possible
-                        modifiers.
+                        modifiers, and the graphical `escape' key.
   `:arrow'              Arrow keys with all possible modifiers.
   `:navigation'         Navigation keys: home, end, prior (or page up)
                         and next (or page down) with all possible
@@ -4678,6 +4680,8 @@ EXCEPTIONS is a list of key sequences to not bind.  Don't use
                 (unless (member key exceptions)
                   (define-key map key input-command))))
       (when (memq :ascii categories)
+        ;; Bind graphical Escape without replacing the raw ESC Meta prefix.
+        (bind [escape])
         ;; Bind ASCII and self-insertable characters except ESC.
         (bind [remap self-insert-command])
         (cl-loop
