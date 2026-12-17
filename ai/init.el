@@ -162,6 +162,13 @@ combinations."
   (file-name-directory
    (file-truename (expand-file-name "~/tools/bin/ai-init.sh"))))
 
+;; Register after Eat so this keymap takes precedence over its input modes.
+(with-eval-after-load 'eat
+  (define-minor-mode ai-agent-inhibit-suspend-mode
+    "Block Ctrl+Z when the agent has no interactive shell to resume it."
+    :interactive nil
+    :keymap '(("\C-z" . ignore))))
+
 (defun run-ai-agent (binary)
   "Open an eat buffer named *BINARY* in the parent of the directory containing it and run BINARY."
   (interactive (list (read-string "Binary: ")))
@@ -172,8 +179,11 @@ combinations."
                   (user-error "%s binary not found in PATH" binary)))
          (default-directory
           (expand-file-name ".." (file-name-directory bin)))
-         (eat-buffer-name (format "*%s*" binary)))
-    (eat binary '(4))))
+         (eat-buffer-name (format "*%s*" binary))
+         (buffer (eat binary '(4))))
+    (with-current-buffer buffer
+      (ai-agent-inhibit-suspend-mode 1))
+    buffer))
 
 (defun initialize-ai-agents ()
   "Initialize and build the AI agents in `ai-working-directory'."
