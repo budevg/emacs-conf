@@ -90,6 +90,7 @@ If N is negative, search forwards for the -Nth following match."
   :bind (("<f3>" . eat)
          ("C-<f3>" . (lambda() (interactive) (eat nil t)))
          :map eat-semi-char-mode-map
+         ("M-]" . nil)
          ("M-RET" . eat-cycle-modes)
          :map eat-line-mode-map
          ("M-RET" . eat-cycle-modes)
