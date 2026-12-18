@@ -8,6 +8,15 @@
                          (setq-local cua-mode nil
                                      cua--keymap-alist nil)))
   :config
+  (defun yeetube-search-at-point ()
+    "Search Yeetube with the URL at point as the default."
+    (interactive)
+    (let ((url (or (get-text-property (point) 'shr-url)
+                   (thing-at-point 'url t))))
+      (yeetube-search
+       (read-string (format-prompt "Yeetube Search" url)
+                    nil 'yeetube-search-history url))))
+
   (setq yeetube-download-directory (getenv "TMPDIR")
         yeetube-invidious-instances '("inv.nadeko.net")
         yeetube-default-sort-column "Date"
@@ -100,7 +109,7 @@
               (message "Deleted %s" (abbreviate-file-name file)))
           (message "No download found: %s" (plist-get item :title))))))
 
-  :bind (("C-f v v" . yeetube-search)
+  :bind (("C-f v v" . yeetube-search-at-point)
          :map yeetube-mode-map
          ("C-<return>" . yeetube-download-and-play)
          ("M-<return>" . yeetube-delete-downloaded-video)
