@@ -155,7 +155,8 @@ combinations."
 
 (defun ai-working-directory ()
   "Return the working directory for AI agents."
-  (file-name-as-directory (expand-file-name "ai" (getenv "TMPDIR"))))
+  (file-name-as-directory
+   (expand-file-name "ai" (or (getenv "TMPDIR") temporary-file-directory))))
 
 (defun ai-tools-repo ()
   "Return the absolute path to the AI tools repository."
@@ -205,6 +206,82 @@ combinations."
   (let ((default-directory (ai-working-directory)))
     (start-process "meld-ai-agents" nil "meld" ".agents" (ai-tools-repo))))
 
+(defun ai-run-dir-scratch (command source target)
+  "Run dir-scratch COMMAND on SOURCE and TARGET, closing the buffer on success.
+After a successful clear, remove TARGET if it is empty."
+  (require 'comint)
+  (when (comint-check-proc "*dir-scratch*")
+    (user-error "A dir-scratch command is already running"))
+  (let* ((process-connection-type t)
+         (buffer (make-comint "dir-scratch" "dir-scratch.sh" nil command source target))
+         (process (get-buffer-process buffer)))
+    (set-process-sentinel
+     process (apply-partially
+              (lambda (sentinel cleanup proc event)
+                (when sentinel (funcall sentinel proc event))
+                (when (and (eq (process-status proc) 'exit)
+                           (zerop (process-exit-status proc))
+                           (buffer-live-p (process-buffer proc)))
+                  (condition-case err
+                      (progn
+                        (when (and cleanup (not (file-symlink-p cleanup))
+                                   (directory-empty-p cleanup))
+                          (delete-directory cleanup))
+                        (kill-buffer (process-buffer proc)))
+                    (file-error (message "%s" (error-message-string err))))))
+              (process-sentinel process) (and (equal command "clear") target)))
+    (switch-to-buffer buffer)))
+
+(defun ai-expose-directory (source name)
+  "Bind-mount local directory SOURCE under NAME in `ai-working-directory'."
+  (interactive
+   (let* ((source (read-directory-name "Expose directory: " nil default-directory t))
+          (name (file-name-nondirectory (directory-file-name (expand-file-name source)))))
+     (list source (read-string (format "Name inside AI directory (default %s): " name)
+                               nil nil name))))
+  (setq source (directory-file-name (expand-file-name source)))
+  (unless (and (not (file-remote-p source)) (file-directory-p source))
+    (user-error "Select an existing local directory"))
+  (when (or (member name '("" "." ".."))
+            (string-prefix-p "~" name) (string-match-p "/" name))
+    (user-error "Enter a single directory name"))
+  (let* ((default-directory (ai-working-directory))
+         (destination (expand-file-name name default-directory)))
+    (when (file-symlink-p destination)
+      (user-error "Destination must not be a symlink"))
+    (pcase (if (file-directory-p destination)
+               (call-process "mountpoint" nil nil nil "-q" "--" destination)
+             32) ; Not a mount point.
+      (0 (message "Already exposed: %s" destination))
+      (32
+       (when (file-equal-p source destination)
+         (user-error "Destination must not be the source directory"))
+       (make-directory default-directory t)
+       (ai-run-dir-scratch "expose" source destination))
+      (_ (user-error "Could not check mount point: %s" destination)))))
+
+(defun ai-exposed-directory-p (path)
+  "Return non-nil if PATH is a mounted directory, not a symlink."
+  (and (not (file-symlink-p path)) (file-directory-p path)
+       (eq 0 (call-process "mountpoint" nil nil nil "-q" "--" path))))
+
+(defun ai-clear-exposed-directory ()
+  "Select and unmount an exposed directory directly inside the AI directory."
+  (interactive)
+  (let* ((default-directory (ai-working-directory))
+         (mounts (when (file-directory-p default-directory)
+                   (mapcar (lambda (path) (cons (file-name-nondirectory path) path))
+                           (seq-filter #'ai-exposed-directory-p
+                                       (directory-files default-directory t
+                                                        directory-files-no-dot-files-regexp))))))
+    (if (not mounts)
+        (message "No exposed directories in %s" default-directory)
+      (let* ((name (completing-read "Clear exposed directory: " mounts nil t))
+             (target (cdr (assoc name mounts))))
+        (unless (and target (ai-exposed-directory-p target))
+          (user-error "Select a directory that is still exposed"))
+        (ai-run-dir-scratch "clear" target target)))))
+
 (defun toggle-handy ()
   "Start Handy, or terminate the current user's running Handy app."
   (interactive)
@@ -249,6 +326,8 @@ combinations."
   ("c" (run-ai-agent "claude") "claude" :color blue)
   ("p" (run-ai-agent "pi") "pi" :color blue)
   ("o" (run-ai-agent "opencode") "opencode" :color blue)
+  ("e" ai-expose-directory "expose directory" :color blue)
+  ("E" ai-clear-exposed-directory "clear exposed directory" :color blue)
   ("h" toggle-handy "toggle Handy" :color blue)
   ("t" toggle-toolbridge "toggle toolbridge" :color blue)
   ("q" nil "cancel" :color blue))
