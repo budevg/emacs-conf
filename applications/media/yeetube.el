@@ -65,6 +65,10 @@
   "Path for yt-dlp executable."
   :type 'string)
 
+(defcustom yeetube-cookies-from-browser nil
+  "Browser to read cookies from for playback and downloads, or nil for none."
+  :type '(choice (const :tag "None" nil) string))
+
 (defcustom yeetube-results-limit 20
   "Define a limit for search results."
   :type 'natnum)
@@ -620,6 +624,16 @@ Optionally, provide custom own URL."
   (setq-local yeetube--audio-format (yeetube--read-audio-format "Audio format: "))
   (message "Audio format: %s" (or yeetube--audio-format "none")))
 
+(defun yeetube-set-cookies-from-browser ()
+  "Choose which browser Yeetube reads cookies from for this Emacs session."
+  (interactive)
+  (let ((browser (completing-read
+                  "Cookies from browser: "
+                  '("none" "brave" "chrome" "chromium" "edge" "firefox"
+                    "opera" "safari" "vivaldi" "whale")
+                  nil t nil nil "none")))
+    (setq yeetube-cookies-from-browser (unless (equal browser "none") browser))))
+
 (keymap-popup-define yeetube-mode-map
   "Yeetube Mode Map"
   :description "Yeetube Menu"
@@ -649,6 +663,11 @@ Optionally, provide custom own URL."
          :inapt-if (lambda () (not (get-process yeetube-mpv--process-name))))
   "V"   ("No video" :switch yeetube-mpv-no-video :if (lambda () yeetube--show-settings))
   "T"   ("Torsocks" :switch yeetube-mpv-enable-torsocks :if (lambda () yeetube--show-settings))
+  "F"   ((lambda () (format "Cookies from browser: %s"
+                            (or yeetube-cookies-from-browser "none")))
+         yeetube-set-cookies-from-browser
+         :if (lambda () yeetube--show-settings)
+         :stay-open t)
   "n"   ((lambda () (format "Results limit: %s"
                             (propertize (format "%s" (or yeetube--results-limit
                                                          yeetube-results-limit))

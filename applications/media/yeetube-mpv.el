@@ -26,8 +26,9 @@
 
 ;;; Code:
 
-;; Variables defined in yeetube.el (via keymap-popup-define)
+;; Variables defined in yeetube.el
 (defvar yeetube-ytdlp-program)
+(defvar yeetube-cookies-from-browser)
 (defvar yeetube-torsocks-program)
 (defvar yeetube-mpv-video-quality)
 (defvar yeetube-mpv-enable-torsocks)
@@ -85,7 +86,11 @@ This function is not specific to just playing URLs.  Feel free to use
 it to play local files."
   (let* ((base-flags (remove "--no-video" yeetube-mpv-additional-flags))
          (flags (append (when yeetube-mpv-no-video '("--no-video"))
-                        base-flags))
+                        base-flags
+                        (when (and yeetube-cookies-from-browser
+                                   (string-match-p "\\`https?://" input))
+                          (list (concat "--ytdl-raw-options-append=cookies-from-browser="
+                                        (shell-quote-argument yeetube-cookies-from-browser))))))
          (yeetube-command
 	  (concat (when yeetube-mpv-enable-torsocks (concat yeetube-torsocks-program " "))
 		  yeetube-mpv-program " --ytdl-format="

@@ -50,8 +50,10 @@
      :stderr "*yeetube-download-errors*"
      :command (append
                (when yeetube-enable-tor (list yeetube-torsocks-program))
-               (list (or yeetube-ytdlp-program "yt-dlp")
-                     "-f" (format "bestvideo[height<=?%s]+bestaudio/best"
+               (list (or yeetube-ytdlp-program "yt-dlp"))
+               (when yeetube-cookies-from-browser
+                 (list "--cookies-from-browser" yeetube-cookies-from-browser))
+               (list "-f" (format "bestvideo[height<=?%s]+bestaudio/best"
                                   yeetube-mpv-video-quality)
                      "--no-playlist" "--no-simulate"
                      "--progress" "--newline" "--progress-delta" "1"

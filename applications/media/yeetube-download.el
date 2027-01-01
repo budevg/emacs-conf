@@ -31,6 +31,7 @@
 (defvar yeetube-ytdlp-program)
 (defvar yeetube-torsocks-program)
 (defvar yeetube-enable-tor)
+(defvar yeetube-cookies-from-browser)
 (defvar yeetube-download-directory)
 (defvar yeetube-download-audio-format)
 
@@ -50,6 +51,9 @@ Optional values:
          (command (mapconcat 'identity (delq nil
 					     (list tor-command
 						   yeetube-ytdlp-program
+						   (when yeetube-cookies-from-browser
+						     (format "--cookies-from-browser %s"
+							     (shell-quote-argument yeetube-cookies-from-browser)))
 						   (shell-quote-argument url)
 						   name-command format-command))
 			     " ")))

@@ -15,6 +15,7 @@
     (eval (read (current-buffer)))))
 
 (defvar yeetube-enable-tor nil)
+(defvar yeetube-cookies-from-browser nil)
 (defvar yeetube-ytdlp-program "yt-dlp")
 (defvar yeetube-download-directory "/tmp/")
 (defvar yeetube-play-function)
@@ -72,6 +73,12 @@
             (should (equal (cadr (member "-f" (plist-get options :command)))
                            (if (equal quality "480") "bestvideo[height<=?480]+bestaudio/best"
                              "bestvideo[height<=?720]+bestaudio/best"))))
+          (dolist (yeetube-cookies-from-browser '(nil "firefox" "chromium"))
+            (yeetube-download-and-play)
+            (let ((args (member "--cookies-from-browser" (plist-get options :command))))
+              (if yeetube-cookies-from-browser
+                  (should (equal (cadr args) yeetube-cookies-from-browser))
+                (should-not args))))
           (setq echo nil)
           (let ((filter (plist-get options :filter)))
             (funcall filter nil "[down")
