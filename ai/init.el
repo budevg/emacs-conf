@@ -198,7 +198,7 @@ combinations."
         (user-error "Failed to initialize AI agents")))
     (unless (executable-find "ai.sh")
       (nix-env-load-or-reset))
-    (compilation-start "ai.sh build codex claude pi")))
+    (compilation-start "ai.sh build codex claude pi pi-roam")))
 
 (defun meld-ai-agents ()
   "Compare the working AI agents with `ai-tools-repo' using Meld."
@@ -317,6 +317,44 @@ After a successful clear, remove TARGET if it is empty."
       (message "Starting toolbridge"))
      (t (user-error "Could not check or stop toolbridge (pkill: %s)" status)))))
 
+(defun pi-roam-open-link (_output)
+  "Open the owner link once it appears in the Pi Roam startup output."
+  (let ((proc (get-buffer-process (current-buffer))))
+    (unless (process-get proc 'pi-roam-url)
+      (save-match-data
+        (save-excursion
+          (goto-char (point-min))
+          (when (re-search-forward
+                 "^Pi Roam on .*\\. Open \\(https?://[^[:space:]]+\\)\r?\n" nil t)
+            (process-put proc 'pi-roam-url t)
+            (browse-url (match-string-no-properties 1))))))))
+
+(defun pi-roam-open ()
+  "Start Pi Roam, switch to *pi-roam*, and open its owner link."
+  (interactive)
+  (require 'comint)
+  (when (comint-check-proc "*pi-roam*")
+    (user-error "pi-roam is already running"))
+  (with-current-buffer (get-buffer-create "*pi-roam*")
+    (setq default-directory (ai-working-directory))
+    (let ((bin (expand-file-name ".agents/pi-roam"))
+          (inhibit-read-only t))
+      (unless (file-executable-p bin)
+        (user-error "Missing Pi Roam wrapper: %s (initialize or refresh the AI workspace)" bin))
+      (erase-buffer)
+      (make-comint "pi-roam" bin nil "server"))
+    (add-hook 'comint-output-filter-functions #'pi-roam-open-link nil t)
+    (set-process-sentinel
+     (get-buffer-process (current-buffer))
+     (lambda (proc event)
+       (internal-default-process-sentinel proc event)
+       (when-let* ((buffer (process-buffer proc))
+                   ((and (buffer-live-p buffer) (memq (process-status proc) '(exit signal)))))
+         (if (and (zerop (process-exit-status proc)) (process-get proc 'pi-roam-url))
+             (kill-buffer buffer)
+           (display-buffer buffer))))))
+  (switch-to-buffer "*pi-roam*"))
+
 (defhydra hydra-ai ()
   "ai"
   ("g" (call-interactively #'gptel) "gptel" :color blue)
@@ -325,6 +363,7 @@ After a successful clear, remove TARGET if it is empty."
   ("x" (run-ai-agent "codex") "codex" :color blue)
   ("c" (run-ai-agent "claude") "claude" :color blue)
   ("p" (run-ai-agent "pi") "pi" :color blue)
+  ("r" pi-roam-open "pi-roam" :color blue)
   ("o" (run-ai-agent "opencode") "opencode" :color blue)
   ("e" ai-expose-directory "expose directory" :color blue)
   ("E" ai-clear-exposed-directory "clear exposed directory" :color blue)
